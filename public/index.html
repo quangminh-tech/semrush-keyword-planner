@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Lọc từ khóa Semrush, lập bản đồ chủ đề và xuất đề bài SEO.">
+<title>Keyword Planner · Semrush</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script defer src="/assets/engine.js"></script>
+<script defer src="/assets/workbook.js"></script>
+<script defer src="/assets/app.js"></script>
+</head>
+<body>
+<header class="top"><div class="shell top-inner">
+  <nav class="header-nav" aria-label="Settings"><a class="settings-nav" href="/settings">Settings</a><span class="nav-divider" aria-hidden="true"></span><span class="brand" aria-current="page">Keyword Planner</span></nav>
+  <div class="top-actions"><button class="button ghost" id="backup">Lưu dự án JSON</button><button class="button dark" id="open-import">Nhập dữ liệu</button></div>
+</div></header>
+<main class="shell">
+  <div class="hero">
+    <div><p class="eyebrow">LẬP KẾ HOẠCH SEO</p><h1>Bản đồ từ khóa</h1><p class="lede">Từ dữ liệu Semrush đến các cụm chủ đề và đề bài viết.</p></div>
+    <div class="hero-actions"><button class="button secondary" id="open-ai">Phân tích với AI</button><button class="button dark" id="open-export">Tải Excel</button></div>
+  </div>
+  <div class="source"><span class="source-mark" aria-hidden="true"></span><p id="source"></p><button class="text-button" id="load-demo">Mở dữ liệu minh họa</button></div>
+  <section class="stats" aria-label="Tổng quan" id="stats"></section>
+  <div class="work">
+    <aside class="filters">
+      <div class="filter-head"><h2>Bộ lọc</h2><button class="text-button" id="reset-filter">Đặt lại</button></div>
+      <form id="filters">
+        <label>Tìm từ khóa hoặc nhóm<input name="search" type="search" placeholder="Ví dụ: chi phí, TP.HCM"></label>
+        <label>Pillar<select name="pillar"></select></label>
+        <label>Subpillar<select name="subpillar"></select></label>
+        <label>Nhóm từ khóa<select name="group"></select></label>
+        <fieldset><legend>Volume</legend><div class="range"><input name="vmin" type="number" min="0" placeholder="Từ" aria-label="Volume tối thiểu"><input name="vmax" type="number" min="0" placeholder="Đến" aria-label="Volume tối đa"></div></fieldset>
+        <fieldset><legend>KD</legend><div class="range"><input name="kmin" type="number" min="0" max="100" placeholder="Từ" aria-label="KD tối thiểu"><input name="kmax" type="number" min="0" max="100" placeholder="Đến" aria-label="KD tối đa"></div></fieldset>
+        <label>Tình trạng KD<select name="kd"><option value="">Tất cả</option><option value="known">Có KD</option><option value="missing">Thiếu KD</option></select></label>
+        <label>Intent Semrush<select name="intent"></select></label>
+        <label>Trạng thái<select name="status"><option value="">Tất cả</option><option>Đề xuất triển khai</option><option>Cần duyệt</option><option>Theo dõi</option></select></label>
+      </form>
+    </aside>
+    <section class="workspace" aria-label="Kết quả phân tích">
+      <nav class="tabs" aria-label="Chế độ xem" id="tabs">
+        <button type="button" data-tab="clusters" aria-pressed="true">Cụm chủ đề</button>
+        <button type="button" data-tab="keywords" aria-pressed="false">Từ khóa</button>
+        <button type="button" data-tab="briefs" aria-pressed="false">Đề bài</button>
+        <button type="button" data-tab="ideas" aria-pressed="false">Mở rộng</button>
+      </nav>
+      <div class="table-head">
+        <div><h2 id="view-title"></h2><p id="view-meta"></p></div>
+        <div class="table-actions"><button class="button secondary compact" id="new-group">Thêm nhóm</button><label class="sort" id="sort-label"><span class="sr">Sắp xếp</span><select id="sort"><option value="volume">Volume giảm dần</option><option value="kd">KD thấp trước</option><option value="priority">Theo ưu tiên</option><option value="name">Theo tên</option></select></label></div>
+      </div>
+      <p id="filter-message" class="feedback" hidden></p>
+      <div id="content"></div>
+      <footer id="pages" class="pages" hidden><span id="page-text"></span><div><button class="button ghost" id="prev">Trước</button><button class="button ghost" id="next">Sau</button></div></footer>
+    </section>
+  </div>
+</main>
+<dialog id="modal"><div class="dialog-head"><h2 id="modal-title"></h2><button type="button" class="button ghost" id="close-modal" aria-label="Đóng">Đóng</button></div><div id="modal-body"></div></dialog>
+<p id="toast" role="status" hidden></p>
+</body>
+</html>
