@@ -21,8 +21,32 @@
     <div class="hero-actions"><button class="button secondary" id="open-ai">Phân tích với AI</button><button class="button dark" id="open-export">Tải Excel</button></div>
   </div>
   <div class="source"><span class="source-mark" aria-hidden="true"></span><p id="source"></p><button class="text-button" id="load-demo">Mở dữ liệu minh họa</button></div>
+  <section class="workspace project-settings" id="project-settings" aria-labelledby="settings-title" hidden>
+    <div class="table-head">
+      <div><h2 id="settings-title">Settings · Keyword Planner</h2><p>Nhập dữ liệu và chạy phân tích.</p></div>
+      <a class="settings-nav" href="#analysis-results">Xem kết quả</a>
+    </div>
+    <div class="settings-steps">
+      <form id="settings-import">
+        <h3>Dữ liệu Semrush</h3>
+        <label>Chọn CSV hoặc JSON dự án<input id="settings-file" type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" required></label>
+        <p>Nhập thành công sẽ thay dự án đang mở và chạy phân nhóm theo quy tắc có sẵn.</p>
+        <div><button id="settings-import-button" class="button dark">Nhập và phân nhóm</button></div>
+        <p id="settings-import-status" class="settings-status" role="status" hidden></p>
+      </form>
+      <form id="settings-ai" autocomplete="off">
+        <h3>Phân tích bằng AI</h3>
+        <label>Nhà cung cấp<select id="settings-provider"><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></label>
+        <label><span id="settings-key-label">OpenAI API key</span><input id="settings-key" type="password" placeholder="sk-…" maxlength="515" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label>Phạm vi<select id="settings-scope"><option value="all">Toàn bộ dự án</option><option value="filtered">Kết quả sau lọc</option></select></label>
+        <p>Khi chạy AI, máy chủ gửi các từ khóa trong phạm vi đến nhà cung cấp bạn chọn. API key chỉ dùng trong phiên trang hiện tại.</p>
+        <div class="dialog-actions"><button class="button dark" id="settings-ai-button">Chạy AI</button><button type="button" class="button ghost" id="forget-settings-key">Xóa key</button><button type="button" class="text-button" id="manual-ai">Dùng prompt thủ công</button></div>
+        <p id="settings-ai-status" class="settings-status" role="status" hidden></p>
+      </form>
+    </div>
+  </section>
   <section class="stats" aria-label="Tổng quan" id="stats"></section>
-  <div class="work">
+  <div class="work" id="analysis-results">
     <aside class="filters">
       <div class="filter-head"><h2>Bộ lọc</h2><button class="text-button" id="reset-filter">Đặt lại</button></div>
       <form id="filters">

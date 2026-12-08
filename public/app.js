@@ -133,6 +133,9 @@ function render(){
   $('sort-label').hidden=view==='ideas';
   $('new-group').hidden=view==='ideas';
   filtered=filteredRows();
+  const [allOption,filteredOption]=$('settings-scope').options;
+  allOption.textContent='Toàn bộ dự án ('+n(project.rows.length)+')';
+  filteredOption.textContent='Kết quả sau lọc ('+n(filtered.length)+')';
   const map=new Map();
   for(const r of filtered){const id=project.assignments[r.id];if(!map.has(id))map.set(id,[]);map.get(id).push(r);}
   scoped=groups.filter(g=>map.has(g.id)).map(g=>({...g,visible:map.get(g.id),visibleVolume:S.sum(map.get(g.id))}));
@@ -189,21 +192,93 @@ function reportError(error){
 }
 const errorHTML='<p class="feedback" id="dialog-error" role="alert" hidden></p>';
 const control=(label,html)=>'<label class="dialog-label">'+label+html+'</label>';
-function modalImport(){
-  openModal('Nhập dữ liệu','<p>Chọn CSV Semrush hoặc tệp JSON đã lưu từ công cụ. Dự án trong trình duyệt sẽ được thay bằng dữ liệu nhập thành công.</p><form id="import-form">'+control('CSV hoặc dự án JSON','<input id="import-file" type="file" accept=".csv,.tsv,.txt,.json,text/csv,application/json" required>')+errorHTML+'<div><button class="button dark">Nhập và phân nhóm</button></div></form>','import-file');
-  $('import-form').addEventListener('submit',async e=>{
-    e.preventDefault();
-    try{
-      const file=$('import-file').files[0];
-      if(!file)throw Error('Chọn tệp để nhập.');
-      const bytes=new Uint8Array(await file.arrayBuffer());
-      const utf16=bytes[0]===255 && bytes[1]===254?'utf-16le':bytes[0]===254 && bytes[1]===255?'utf-16be':null;
-      const text=new TextDecoder(utf16 || 'utf-8',{fatal:true}).decode(bytes);
-      const imported=/\.json$/i.test(file.name)?validateProject(JSON.parse(text)):S.makeProject(file.name,S.readCSV(text));
-      const saved=choose(imported);closeModal();if(saved)tell('Đã nhập '+n(project.rows.length)+' từ khóa.');
-    } catch(error) {reportError(error);}
-  });
+function revealSettings(focus) {
+  const panel=$('project-settings');
+  panel.hidden=false;
+  panel.scrollIntoView({block:'nearest'});
+  if(focus) $(focus).focus({preventScroll:true});
 }
+function settingsStatus(id, message, isError=false) {
+  const element=$(id);
+  element.textContent=message;
+  element.hidden=!message;
+  element.classList.toggle('feedback',isError);
+}
+async function readImportFile(file) {
+  if(!file) throw Error('Chọn tệp để nhập.');
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const encoding=bytes[0]===255 && bytes[1]===254?'utf-16le':bytes[0]===254 && bytes[1]===255?'utf-16be':'utf-8';
+  const text=new TextDecoder(encoding,{fatal:true}).decode(bytes);
+  return /\.json$/i.test(file.name)?validateProject(JSON.parse(text)):S.makeProject(file.name,S.readCSV(text));
+}
+$('settings-import').onsubmit=async event=>{
+  event.preventDefault();
+  const input=$('settings-file'), button=$('settings-import-button');
+  button.disabled=true;
+  settingsStatus('settings-import-status','Đang đọc dữ liệu…');
+  try {
+    const imported=await readImportFile(input.files[0]);
+    const saved=choose(imported);
+    input.value='';
+    settingsStatus('settings-import-status','Đã nhập và phân nhóm '+n(imported.rows.length)+' từ khóa.'+(saved?'':' Dùng Lưu dự án JSON để giữ kết quả.'));
+  } catch(error) {
+    settingsStatus('settings-import-status',error.message,true);
+  } finally {
+    button.disabled=false;
+  }
+};
+$('settings-provider').onchange=()=>{
+  const gemini=$('settings-provider').value==='gemini';
+  const field=$('settings-key');
+  field.value='';
+  field.placeholder=gemini?'Key từ Google AI Studio':'sk-…';
+  $('settings-key-label').textContent=gemini?'Gemini API key':'OpenAI API key';
+  settingsStatus('settings-ai-status','');
+};
+$('settings-ai').onsubmit=async event=>{
+  event.preventDefault();
+  const field=$('settings-key'), button=$('settings-ai-button');
+  const status='settings-ai-status';
+  const rows=$('settings-scope').value==='all'?project.rows:filtered;
+  if(!rows.length) return settingsStatus(status,'Bộ lọc hiện tại không có từ khóa.',true);
+  if(rows.length>150) return settingsStatus(status,'Tối đa 150 từ khóa mỗi lượt AI. Lọc theo pillar hoặc nhóm rồi chọn Kết quả sau lọc.',true);
+  const provider=$('settings-provider');
+  const providerId=provider.value;
+  const apiKey=field.value.trim();
+  const gemini=providerId==='gemini';
+  const validKey=gemini?/^[A-Za-z0-9_.=-]{20,515}$/.test(apiKey) && !apiKey.startsWith('sk-'):/^sk-[A-Za-z0-9_-]{16,512}$/.test(apiKey);
+  if(!validKey) return settingsStatus(status,gemini?'Nhập Gemini API key lấy từ Google AI Studio.':'Nhập OpenAI API key bắt đầu bằng sk-.',true);
+  const snapshot=JSON.stringify(project);
+  button.disabled=true;
+  provider.disabled=true;
+  settingsStatus(status,'Đang phân tích '+n(rows.length)+' từ khóa…');
+  try {
+    const response=await fetch('/api/ai/analyze',{
+      method:'POST',cache:'no-store',
+      headers:{'Content-Type':'application/json','X-AI-Provider':providerId,Authorization:'Bearer '+apiKey},
+      body:JSON.stringify({prompt:S.promptFor(rows,project)})
+    });
+    const payload=await response.json().catch(()=>null);
+    if(!response.ok || !payload?.result) throw Error(payload?.error || 'Máy chủ chưa trả được kết quả AI.');
+    if(JSON.stringify(project)!==snapshot) throw Error('Dự án đã thay đổi trong khi chạy AI. Hãy chạy lại với dữ liệu hiện tại.');
+    const allowed=new Set(rows.map(row=>row.id));
+    const result=payload.result;
+    const ids=Array.isArray(result.groups)?result.groups.flatMap(group=>group?.keyword_ids||[]):[];
+    if(ids.length!==allowed.size || new Set(ids).size!==allowed.size || ids.some(id=>!allowed.has(id))) {
+      throw Error('AI trả thiếu, trùng hoặc thừa ID. Dự án được giữ nguyên. Hãy chạy lại với phạm vi nhỏ hơn.');
+    }
+    project=S.applyAI(project,JSON.stringify(result));
+    page=1;rebuild();
+    const saved=save();
+    settingsStatus(status,'Đã cập nhật nhóm, đề bài và gợi ý mở rộng cho '+n(rows.length)+' từ khóa.'+(saved?'':' Dùng Lưu dự án JSON để giữ kết quả.'));
+  } catch(error) {
+    settingsStatus(status,error.message,true);
+  } finally {
+    button.disabled=false;
+    provider.disabled=false;
+  }
+};
+$('forget-settings-key').onclick=()=>{$('settings-key').value='';$('settings-key').focus();};
 
 function modalAI(){
   const generate=()=>{
@@ -282,8 +357,11 @@ $('sort').onchange=()=>{page=1;render();};
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){view=b.dataset.tab;page=1;render();}};
 $('content').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.group)showGroup(b.dataset.group);if(b?.dataset.move)moveKeyword(Number(b.dataset.move));};
 $('prev').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
-$('open-import').onclick=modalImport;
-$('open-ai').onclick=modalAI;
+$('open-import').onclick=()=>revealSettings('settings-file');
+$('open-ai').onclick=()=>revealSettings('settings-key');
+$('manual-ai').onclick=modalAI;
+if(location.pathname==='/settings') $('project-settings').hidden=false;
+window.addEventListener('pagehide',()=>{$('settings-key').value='';});
 $('open-export').onclick=exportDialog;
 $('new-group').onclick=()=>editGroup(null);
 $('backup').onclick=()=>fileDownload(JSON.stringify(project,null,2),'du-an-tu-khoa.json','application/json;charset=utf-8');
