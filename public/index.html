@@ -38,9 +38,13 @@
         <h3>Phân tích bằng AI</h3>
         <label>Nhà cung cấp<select id="settings-provider"><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></label>
         <label><span id="settings-key-label">OpenAI API key</span><input id="settings-key" type="password" placeholder="sk-…" maxlength="515" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <div class="dialog-actions"><button type="button" class="button secondary" id="settings-check">Kiểm tra API key / tải model</button></div>
+        <label>Model AI<select id="settings-model" disabled required><option value="">Kiểm tra API key trước</option></select></label>
+        <div><button type="button" class="button secondary" id="settings-test" disabled>Test model (không gửi từ khóa)</button></div>
+        <p id="settings-model-note">Tải danh sách model không đảm bảo quyền tạo nội dung. Có thể test model trước khi phân tích.</p>
         <label>Phạm vi<select id="settings-scope"><option value="all">Toàn bộ dự án</option><option value="filtered">Kết quả sau lọc</option></select></label>
         <p>Khi chạy AI, máy chủ gửi các từ khóa trong phạm vi đến nhà cung cấp bạn chọn. API key chỉ dùng trong phiên trang hiện tại.</p>
-        <div class="dialog-actions"><button class="button dark" id="settings-ai-button">Chạy AI</button><button type="button" class="button ghost" id="forget-settings-key">Xóa key</button><button type="button" class="text-button" id="manual-ai">Dùng prompt thủ công</button></div>
+        <div class="dialog-actions"><button class="button dark" id="settings-ai-button" disabled>Chạy AI</button><button type="button" class="button ghost" id="forget-settings-key">Xóa key</button><button type="button" class="text-button" id="manual-ai">Dùng prompt thủ công</button></div>
         <p id="settings-ai-status" class="settings-status" role="status" hidden></p>
       </form>
     </div>

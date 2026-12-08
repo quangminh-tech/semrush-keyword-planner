@@ -112,3 +112,5 @@ a.settings-nav:hover{text-decoration:underline;text-underline-offset:3px}
 .settings-steps .settings-status{color:var(--deep)}
 .settings-steps .feedback{color:#813620;margin:0}
 @media(max-width:650px){.header-nav{gap:6px}.header-nav .brand{white-space:normal}.settings-steps{grid-template-columns:1fr}.settings-steps form+form{border-left:0;border-top:1px solid var(--line)}}
+
+.settings-steps .settings-status{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.5}

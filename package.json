@@ -1,6 +1,6 @@
 {
   "name": "keyword-planner-semrush",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Lập kế hoạch nội dung từ CSV Semrush.",
   "engines": {
@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check ai.mjs && node --check public/app.js && node --check public/engine.js && node --check public/workbook.js"
+    "check": "node --check server.mjs && node --check ai.mjs && node --check public/app.js && node --check public/engine.js && node --check public/workbook.js",
+    "test": "node --test"
   }
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { analyzeKeywords } from './ai.mjs';
+import { analyzeKeywords, listModels } from './ai.mjs';
 
 const plannerPath = '/settings/keyword-planner';
 const files = {
@@ -40,6 +40,7 @@ const server = createServer((request, response) => {
     return send(400, 'Đường dẫn không hợp lệ.\n');
   }
 
+  if (path === '/api/ai/models') return listModels(request, send);
   if (path === '/api/ai/analyze') return analyzeKeywords(request, send);
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return send(405, 'Phương thức không được hỗ trợ.\n', { Allow: 'GET, HEAD' });

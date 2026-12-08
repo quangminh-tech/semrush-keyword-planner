@@ -227,58 +227,106 @@ $('settings-import').onsubmit=async event=>{
     button.disabled=false;
   }
 };
+let verified = null, aiBusy = false;
+const aiStatus = 'settings-ai-status';
+function resetModels(){
+  verified=null;
+  $('settings-model').replaceChildren(new Option('Kiểm tra API key trước',''));
+  $('settings-model').disabled=true;
+  $('settings-test').disabled=true;
+  $('settings-ai-button').disabled=true;
+  settingsStatus(aiStatus,'');
+}
+function setAIBusy(busy){
+  aiBusy=busy;
+  for(const id of ['settings-provider','settings-key','settings-check','forget-settings-key','settings-scope']) $(id).disabled=busy;
+  $('settings-model').disabled=busy || !verified;
+  $('settings-test').disabled=busy || !verified;
+  $('settings-ai-button').disabled=busy || !verified;
+}
+function aiHeaders(provider,key){return {'Content-Type':'application/json','X-AI-Provider':provider,Authorization:'Bearer '+key};}
+async function aiRequest(path,provider,key,body){
+  const response=await fetch(path,{method:'POST',cache:'no-store',headers:aiHeaders(provider,key),body:JSON.stringify(body)});
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok || !payload) throw Error(payload?.error || 'Máy chủ trả HTTP '+response.status+'. Kiểm tra log Render.');
+  return payload;
+}
 $('settings-provider').onchange=()=>{
   const gemini=$('settings-provider').value==='gemini';
-  const field=$('settings-key');
-  field.value='';
+  const field=$('settings-key');field.value='';
   field.placeholder=gemini?'Key từ Google AI Studio':'sk-…';
   $('settings-key-label').textContent=gemini?'Gemini API key':'OpenAI API key';
-  settingsStatus('settings-ai-status','');
+  resetModels();
 };
-$('settings-ai').onsubmit=async event=>{
-  event.preventDefault();
-  const field=$('settings-key'), button=$('settings-ai-button');
-  const status='settings-ai-status';
-  const rows=$('settings-scope').value==='all'?project.rows:filtered;
-  if(!rows.length) return settingsStatus(status,'Bộ lọc hiện tại không có từ khóa.',true);
-  if(rows.length>150) return settingsStatus(status,'Tối đa 150 từ khóa mỗi lượt AI. Lọc theo pillar hoặc nhóm rồi chọn Kết quả sau lọc.',true);
-  const provider=$('settings-provider');
-  const providerId=provider.value;
-  const apiKey=field.value.trim();
-  const gemini=providerId==='gemini';
-  const validKey=gemini?/^[A-Za-z0-9_.=-]{20,515}$/.test(apiKey) && !apiKey.startsWith('sk-'):/^sk-[A-Za-z0-9_-]{16,512}$/.test(apiKey);
-  if(!validKey) return settingsStatus(status,gemini?'Nhập Gemini API key lấy từ Google AI Studio.':'Nhập OpenAI API key bắt đầu bằng sk-.',true);
-  const snapshot=JSON.stringify(project);
-  button.disabled=true;
-  provider.disabled=true;
-  settingsStatus(status,'Đang phân tích '+n(rows.length)+' từ khóa…');
+$('settings-key').oninput=resetModels;
+$('settings-check').onclick=async()=>{
+  if(aiBusy)return;
+  const provider=$('settings-provider').value,key=$('settings-key').value.trim();
+  if(!key)return settingsStatus(aiStatus,'Nhập API key trước.',true);
+  resetModels();setAIBusy(true);
+  settingsStatus(aiStatus,'Đang kiểm tra API key và tải danh sách model…');
   try {
-    const response=await fetch('/api/ai/analyze',{
-      method:'POST',cache:'no-store',
-      headers:{'Content-Type':'application/json','X-AI-Provider':providerId,Authorization:'Bearer '+apiKey},
-      body:JSON.stringify({prompt:S.promptFor(rows,project)})
-    });
-    const payload=await response.json().catch(()=>null);
-    if(!response.ok || !payload?.result) throw Error(payload?.error || 'Máy chủ chưa trả được kết quả AI.');
-    if(JSON.stringify(project)!==snapshot) throw Error('Dự án đã thay đổi trong khi chạy AI. Hãy chạy lại với dữ liệu hiện tại.');
-    const allowed=new Set(rows.map(row=>row.id));
-    const result=payload.result;
-    const ids=Array.isArray(result.groups)?result.groups.flatMap(group=>group?.keyword_ids||[]):[];
-    if(ids.length!==allowed.size || new Set(ids).size!==allowed.size || ids.some(id=>!allowed.has(id))) {
-      throw Error('AI trả thiếu, trùng hoặc thừa ID. Dự án được giữ nguyên. Hãy chạy lại với phạm vi nhỏ hơn.');
-    }
-    project=S.applyAI(project,JSON.stringify(result));
-    page=1;rebuild();
-    const saved=save();
-    settingsStatus(status,'Đã cập nhật nhóm, đề bài và gợi ý mở rộng cho '+n(rows.length)+' từ khóa.'+(saved?'':' Dùng Lưu dự án JSON để giữ kết quả.'));
-  } catch(error) {
-    settingsStatus(status,error.message,true);
-  } finally {
-    button.disabled=false;
-    provider.disabled=false;
-  }
+    const data=await aiRequest('/api/ai/models',provider,key,{});
+    const select=$('settings-model');select.replaceChildren();
+    for(const item of data.models) select.add(new Option(item.label+' · '+item.id,item.id));
+    select.value=data.recommended;
+    verified={provider,key};
+    settingsStatus(aiStatus,'Đã tải '+n(data.models.length)+' model. Chọn model rồi chạy AI để xác nhận quyền tạo nội dung.');
+  } catch(error){settingsStatus(aiStatus,error.message,true);}
+  finally{setAIBusy(false);}
 };
-$('forget-settings-key').onclick=()=>{$('settings-key').value='';$('settings-key').focus();};
+$('settings-model').onchange=()=>settingsStatus(aiStatus,'Đã chọn model mới. Có thể test trước khi chạy.');
+$('settings-test').onclick=async()=>{
+  if(aiBusy || !verified)return;
+  const {provider,key}=verified,model=$('settings-model').value;
+  setAIBusy(true);settingsStatus(aiStatus,'Đang test model bằng dữ liệu giả lập…');
+  try {
+    const prompt='Kiểm tra kết nối. Dữ liệu giả lập duy nhất: ID 1, từ khóa mẫu. Trả một nhóm tiếng Việt hợp lệ với primary_id 1, keyword_ids [1], type Bài hướng dẫn, sections [H2 mẫu], notes rỗng và ideas rỗng.';
+    const data=await aiRequest('/api/ai/analyze',provider,key,{model,prompt});
+    if(!Array.isArray(data.result?.groups) || data.result.groups.length!==1 || data.result.groups[0]?.primary_id!==1 || JSON.stringify(data.result.groups[0]?.keyword_ids)!=='[1]')throw Error('Model trả kết quả không đúng cấu trúc kiểm tra.');
+    settingsStatus(aiStatus,'Test thành công: '+model+' có thể tạo kết quả JSON. Không thay đổi dự án.');
+  }catch(error){settingsStatus(aiStatus,error.message,true);}
+  finally{setAIBusy(false);}
+};
+function makeBatches(rows,base){
+  // Keep existing clusters adjacent; use one global request for up to 100 rows.
+  const sorted=[...rows].sort((a,b)=>String(base.assignments[a.id]).localeCompare(String(base.assignments[b.id])));
+  const batches=[];let batch=[];
+  for(const row of sorted){
+    if(batch.length && (batch.length>=100 || S.promptFor([...batch,row],base).length>36000)){batches.push(batch);batch=[];}
+    batch.push(row);
+  }
+  if(batch.length)batches.push(batch);
+  return batches;
+}
+$('settings-ai').onsubmit=async event=>{
+  event.preventDefault();if(aiBusy)return;
+  const rows=$('settings-scope').value==='all'?project.rows:filtered;
+  if(!rows.length)return settingsStatus(aiStatus,'Bộ lọc hiện tại không có từ khóa.',true);
+  const provider=$('settings-provider').value,key=$('settings-key').value.trim(),model=$('settings-model').value;
+  if(!verified || verified.provider!==provider || verified.key!==key || !model)return settingsStatus(aiStatus,'Kiểm tra API key và chọn model trước.',true);
+  const snapshot=JSON.stringify(project),base=project,batches=makeBatches(rows,base);
+  const combined={groups:[],ideas:[]};let completed=0;
+  setAIBusy(true);
+  try {
+    for(const [i,batch] of batches.entries()){
+      settingsStatus(aiStatus,'Đang phân tích lượt '+(i+1)+'/'+batches.length+' · '+completed+'/'+rows.length+' từ khóa đã xử lý…');
+      const payload=await aiRequest('/api/ai/analyze',provider,key,{model,prompt:S.promptFor(batch,base)});
+      if(JSON.stringify(project)!==snapshot)throw Error('Dự án đã thay đổi trong khi chạy AI. Hãy chạy lại.');
+      const allowed=new Set(batch.map(row=>row.id)),result=payload.result;
+      const ids=Array.isArray(result?.groups)?result.groups.flatMap(group=>group?.keyword_ids||[]):[];
+      if(ids.length!==allowed.size || new Set(ids).size!==allowed.size || ids.some(id=>!allowed.has(id)))throw Error('AI trả thiếu, trùng hoặc thừa ID ở lượt '+(i+1)+'. Dữ liệu gốc được giữ nguyên.');
+      S.applyAI(base,JSON.stringify(result));
+      combined.groups.push(...result.groups);combined.ideas.push(...(result.ideas||[]));completed+=batch.length;
+    }
+    if(JSON.stringify(project)!==snapshot)throw Error('Dự án đã thay đổi. Không ghi đè kết quả.');
+    project=S.applyAI(base,JSON.stringify(combined));page=1;rebuild();
+    const saved=save();
+    settingsStatus(aiStatus,'Đã cập nhật '+n(rows.length)+' từ khóa qua '+batches.length+' lượt.'+(batches.length>1?' Kiểm tra các cụm tương đồng giữa các lượt.':'')+(saved?'':' Dùng Lưu dự án JSON để giữ kết quả.'));
+  }catch(error){settingsStatus(aiStatus,error.message+' Chưa áp dụng kết quả AI.',true);}
+  finally{setAIBusy(false);}
+};
+$('forget-settings-key').onclick=()=>{$('settings-key').value='';resetModels();$('settings-key').focus();};
 
 function modalAI(){
   const generate=()=>{
@@ -361,7 +409,7 @@ $('open-import').onclick=()=>revealSettings('settings-file');
 $('open-ai').onclick=()=>revealSettings('settings-key');
 $('manual-ai').onclick=modalAI;
 if(location.pathname==='/settings') $('project-settings').hidden=false;
-window.addEventListener('pagehide',()=>{$('settings-key').value='';});
+window.addEventListener('pagehide',()=>{$('settings-key').value='';resetModels();});
 $('open-export').onclick=exportDialog;
 $('new-group').onclick=()=>editGroup(null);
 $('backup').onclick=()=>fileDownload(JSON.stringify(project,null,2),'du-an-tu-khoa.json','application/json;charset=utf-8');
